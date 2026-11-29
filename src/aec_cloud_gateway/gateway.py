@@ -21,6 +21,7 @@ from .telemetry import normalize_summary, normalize_details
 from .storage import DatabaseConfig, PostgresStorage
 from .health import Health, safe_error
 from .ha_discovery import DiscoveryConfig, DiscoveryPublisher
+from .battery_estimate import BatteryConfig, BatteryEstimator
 
 LOG = logging.getLogger("aec-gateway")
 
@@ -63,6 +64,7 @@ class Config:
     diagnostics_interval: int = 60
     diagnostics_log_interval: int = 300
     ha_discovery: DiscoveryConfig | None = None
+    battery: BatteryConfig | None = None
 
     @classmethod
     def from_env(cls, env):
@@ -98,7 +100,8 @@ class Config:
                    integer(env, "AEC_DIAGNOSTICS_LOG_INTERVAL",
                            300 if integer(env, "AEC_DIAGNOSTICS_INTERVAL", 60, 0, 86400) else 0,
                            0, 86400),
-                   DiscoveryConfig.from_env(env, mqtt_enabled, prefix))
+                   DiscoveryConfig.from_env(env, mqtt_enabled, prefix),
+                   BatteryConfig.from_env(env))
 
 
 class BrokerError(Exception):
@@ -296,8 +299,9 @@ def run(config, stop):
     health = Health()
     next_report = 0.0
     next_log = 0.0
+    estimator = BatteryEstimator(config.battery, config.summary_interval) if config.battery else None
     ha = DiscoveryPublisher(config.ha_discovery, config.prefix,
-                            config.summary_interval, config.detail_interval) if config.ha_discovery else None
+                            config.summary_interval, config.detail_interval, bool(estimator)) if config.ha_discovery else None
     if broker:
         broker.start()
     try:
@@ -354,17 +358,23 @@ def run(config, stop):
                         if source == "summary":
                             summary_ok = values.get("online") is True
                             if not summary_ok:
+                                if estimator:
+                                    estimator.reset()
                                 health.record(source, started, offline=True)
                                 if mqtt_output:
                                     mqtt_output.attempt("offline", ("summary", "detail"))
                                 schedule.complete(time.monotonic(), False)
                                 continue
                         health.record(source, started)
+                        if source == "summary" and estimator:
+                            values.update(estimator.update(values, time.monotonic()))
                         emit_sample(outputs, device, source, values, fetched_at)
                     except (AuthenticationError, RateLimitError) as exc:
                         health.record(source, started, exc)
                         halted = True
                         summary_ok = False
+                        if estimator:
+                            estimator.reset()
                         if mqtt_output:
                             mqtt_output.attempt("offline", tuple(schedules))
                         LOG.error("AEC polling suspended until restart: %s", safe_error(exc))
@@ -373,6 +383,8 @@ def run(config, stop):
                         schedule.complete(time.monotonic(), False)
                         if source == "summary":
                             summary_ok = False
+                            if estimator:
+                                estimator.reset()
                         if mqtt_output:
                             mqtt_output.attempt("offline", ("summary", "detail") if source == "summary" else (source,))
                         LOG.warning("%s failed: %s; retry in %.0fs", source, safe_error(exc), max(0, schedule.due - time.monotonic()))

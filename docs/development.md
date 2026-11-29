@@ -5,8 +5,8 @@ This is a standalone, unofficial read-only gateway, not a Sunpura fork.
 Start a new development conversation by reading this file, CHANGELOG.md,
 README.md, docs/api.md, docs/telemetry.md, docs/gateway.md and the current
 main branch. Always check current HEAD and CI before changing code.
-This document records the v0.5.0 implementation baseline, not a promise
-that its CI or live HA test has passed.
+This document records the v0.5.1 implementation baseline and previously
+verified operational observations. Check current CI and live validation.
 
 ## Architecture and boundaries
 
@@ -114,6 +114,20 @@ HA discovery adds external config namespace only; disabled by default.
   reconnect, availability/expiration, removal and energy statistics remain
   unverified. No code fix was needed for initial HA discovery. No extra API
   calls. See docs/home-assistant.md.
+
+## Battery estimation (v0.5.1)
+
+Previous captures show top-level and batDataMap capacity/remaining as --;
+placeholder deviceDetailInfoVo zeros must not be used. batSocLowAlarm,
+chargeRemainTime and dischargeRemainTime are null. No verified read-only
+cutoff setting endpoint; low SOC alarm is not necessarily a shutdown threshold.
+Optional user configuration is supported; no default capacity/cutoff and no
+control writes. See [battery-estimates.md](battery-estimates.md) for math,
+units, coverage, gap handling and tests. Derived summary fields are additive,
+not replacements. Process-local averaging resets on restart, missing/unknown
+power, non-discharge, failed/offline summary or excessive gap. CI and live
+validation for v0.5.1 pending at implementation. Next: validate estimates,
+then investigate historical chart backfill as previously planned.
 
 ## Next milestones / acceptance gates
 

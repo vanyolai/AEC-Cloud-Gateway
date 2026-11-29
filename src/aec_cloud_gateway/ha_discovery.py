@@ -6,6 +6,7 @@ import logging
 import re
 
 from .telemetry import SUMMARY, POPUP, DETAIL
+from .battery_estimate import ESTIMATE_FIELDS
 
 LOG = logging.getLogger("aec-gateway")
 _TOPIC = re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*")
@@ -48,12 +49,12 @@ class DiscoveryConfig:
 
 # Only normalized telemetry keys; reported and signed values remain distinct.
 _CLASSES = {"W": "power", "V": "voltage", "A": "current", "Hz": "frequency",
-            "°C": "temperature", "kWh": "energy"}
+            "°C": "temperature", "kWh": "energy", "h": "duration"}
 _TEXT = ("model", "firmware", "operating_mode", "battery_status", "bms_status",
          "grid_status")
 
 
-def sensor_specs():
+def sensor_specs(battery_enabled=False):
     for source, mapping in (("summary", SUMMARY), ("summary", POPUP), ("detail", DETAIL)):
         for key, fields in mapping.items():
             yield source, key, fields[-1]
@@ -63,12 +64,15 @@ def sensor_specs():
     yield "detail", "detail_battery_soc_percent", "%"
     for key in _TEXT:
         yield "detail", key, None
+    if battery_enabled:
+        for key, unit in ESTIMATE_FIELDS.items():
+            yield "summary", key, unit
 
 
-def discovery_messages(config, telemetry_prefix, summary_interval, detail_interval):
+def discovery_messages(config, telemetry_prefix, summary_interval, detail_interval, battery_enabled=False):
     device = {"identifiers": [config.device_id], "name": config.name,
               "manufacturer": "AEC", "model": "Cloud inverter"}
-    for source, key, unit in sensor_specs():
+    for source, key, unit in sensor_specs(battery_enabled or config.remove):
         topic = f"{config.prefix}/sensor/{config.device_id}/{key}/config"
         if config.remove:
             yield topic, ""
@@ -76,7 +80,7 @@ def discovery_messages(config, telemetry_prefix, summary_interval, detail_interv
         interval = summary_interval if source == "summary" else detail_interval
         payload = {
             "name": key.removesuffix("_" + {"W":"w", "V":"v", "A":"a", "Hz":"hz",
-                    "°C":"c", "kWh":"kwh", "%":"percent"}.get(unit, "")).replace("_", " ").capitalize(),
+                    "°C":"c", "kWh":"kwh", "%":"percent", "h":"h"}.get(unit, "")).replace("_", " ").capitalize(),
             "unique_id": f"{config.device_id}_{key}",
             "device": device,
             "state_topic": f"{telemetry_prefix}/{source}/state",
@@ -95,7 +99,7 @@ def discovery_messages(config, telemetry_prefix, summary_interval, detail_interv
                 payload["device_class"] = "battery"
             if key.endswith("_energy_total_kwh"):
                 payload["state_class"] = "total_increasing"
-            elif unit != "kWh":
+            elif unit != "kWh" and key not in ESTIMATE_FIELDS:
                 payload["state_class"] = "measurement"
         if key in ("model", "firmware", "battery_work_mode", "detail_battery_soc_percent"):
             payload["entity_category"] = "diagnostic"
@@ -105,9 +109,9 @@ def discovery_messages(config, telemetry_prefix, summary_interval, detail_interv
 
 class DiscoveryPublisher:
     """Publish at most one config per loop, retry separately on failures."""
-    def __init__(self, config, telemetry_prefix, summary_interval, detail_interval):
+    def __init__(self, config, telemetry_prefix, summary_interval, detail_interval, battery_enabled=False):
         self.config = config
-        self.messages = list(discovery_messages(config, telemetry_prefix, summary_interval, detail_interval))
+        self.messages = list(discovery_messages(config, telemetry_prefix, summary_interval, detail_interval, battery_enabled))
         self.generation = 0
         self.index = 0
         self.retry_at = 0.0

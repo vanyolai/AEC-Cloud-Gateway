@@ -52,7 +52,10 @@ def test_configs_cover_normalized_fields():
 def test_removal_matches_config_topics():
     normal = list(discovery_messages(DiscoveryConfig("ha", "x", "X"), "aec/test", 60, 300))
     removal = list(discovery_messages(DiscoveryConfig("ha", "x", "X", True), "aec/test", 60, 300))
-    assert removal == [(topic, "") for topic, _ in normal]
+    extended = list(discovery_messages(DiscoveryConfig("ha", "x", "X"), "aec/test", 60, 300, True))
+    assert len(normal) == 50 and len(extended) == 57
+    assert removal == [(topic, "") for topic, _ in extended]
+    assert set(topic for topic, _ in normal) <= set(topic for topic, _ in extended)
 
 
 def test_reconnect_and_independent_retry():

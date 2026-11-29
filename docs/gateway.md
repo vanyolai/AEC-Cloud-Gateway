@@ -105,3 +105,5 @@ domains, paths, URLs, credentials, IDs or response bodies are logged.
 Session behavior, retries, API polling and database schema are unchanged.
 
 Discovery configs are published outside the telemetry prefix when explicitly enabled. The diagnostics payload includes a home_assistant progress object. See [setup and removal](home-assistant.md).
+
+Optional battery estimates (v0.5.1) add fields to summary/state and stored summary payloads only when configured. See [battery estimates](battery-estimates.md).

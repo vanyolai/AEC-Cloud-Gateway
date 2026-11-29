@@ -37,7 +37,7 @@ subscriber and Home Assistant, especially if the broker silently drops writes.
 
 ## Entities and state
 
-One logical device, 50 sensor configurations covering normalized summary and
+One logical device, 50 base sensor configurations covering normalized summary and
 detail fields (except online, represented through availability). Config topics
 use <discovery_prefix>/sensor/<device_id>/<field>/config; unique IDs combine
 device ID and field. Device name can change without changing identity.
@@ -66,7 +66,7 @@ do not derive import/export from reported grid power.
 
 ## Validate
 
-Check container logs for HA discovery published: 50 configs and diagnostics
+Check container logs for HA discovery published: 50 configs (57 with battery estimates) and diagnostics
 home_assistant.complete=true. Verify retained config and state with MQTTX
 or another authorized MQTT subscriber. In HA Settings > Devices & services >
 MQTT, check the device, representative power/SOC/energy sensors, null values,
@@ -84,7 +84,9 @@ removal and Energy dashboard behavior remain to be tested.
 To remove this version's retained discovery configs without changing telemetry,
 keep the same discovery prefix, device ID and MQTT topic prefix, set
 HA_DISCOVERY_ENABLED=false and HA_DISCOVERY_REMOVE=true, restart and wait for
-the removal-complete log. Empty retained configs are sent for all 50 topics.
+the removal-complete log. Since v0.5.1 empty retained configs are sent for all 57 known topics, including optional estimates.
 Verify in HA and the broker, then set HA_DISCOVERY_REMOVE=false. Merely disabling
-discovery does not delete retained configs. For older/renamed entities, remove
+discovery or battery estimates does not delete their retained configs. For older/renamed entities, remove
 their exact old config topics separately; never clear the entire HA namespace.
+
+When AEC_BATTERY_CAPACITY_KWH is set, seven additional read-only estimate entities are discovered using existing IDs and topics. These are estimates, not cumulative energy meters. To disable estimates and remove old config, run the documented removal mode, then re-enable discovery without the capacity setting. See [battery estimates](battery-estimates.md).
