@@ -125,9 +125,15 @@ Optional user configuration is supported; no default capacity/cutoff and no
 control writes. See [battery-estimates.md](battery-estimates.md) for math,
 units, coverage, gap handling and tests. Derived summary fields are additive,
 not replacements. Process-local averaging resets on restart, missing/unknown
-power, non-discharge, failed/offline summary or excessive gap. CI and live
-validation for v0.5.1 pending at implementation. Next: validate estimates,
-then investigate historical chart backfill as previously planned.
+power, non-discharge, failed/offline summary or excessive gap. v0.5.1 baseline d9dadf23a0a77bb1c6b60adbefadbc91d751f98a has green [CI](https://github.com/vanyolai/AEC-Cloud-Gateway/actions/runs/46262520991) and [Docker](https://github.com/vanyolai/AEC-Cloud-Gateway/actions/runs/46262520976); live validation pending. Next: validate estimates, investigate vendor local protocol, then historical chart backfill.
+
+## Vendor HA package (2026-11-30)
+
+See [vendor package review](vendor-ha-review.md) for static findings and next
+read-only LAN probe. Prioritize a single local compatibility test before
+committing to a local backend. Vendor cloud plugin corroborates the mobile
+API, but does not establish cutoff or capacity reads. Keep existing cloud
+service operational; no vendor code or archive redistribution.
 
 ## Next milestones / acceptance gates
 

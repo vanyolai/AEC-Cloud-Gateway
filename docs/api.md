@@ -62,3 +62,9 @@ The phone-off test did not eliminate renewals. A server-side routing/session
 store issue is plausible, not established. Do not claim a fixed server TTL or
 attempt to circumvent authentication. The bounded re-login/replay works in the
 observed cases; retain the conservative request policy.
+
+## Vendor HA reference
+
+The supplied vendor HA v1.1.0 package corroborates the observed mobile API.
+See [static review](vendor-ha-review.md) for additional candidate read routes,
+login-required markers and local protocol. These are not live-validated.

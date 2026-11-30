@@ -3,7 +3,7 @@
 ## 0.5.1
 - Optional configured nominal battery capacity and cutoff SOC, derived energy and conditional discharge runtime, time-weighted rolling power with coverage and gap guards.
 - Seven additive summary fields and HA sensors when configured; original API values preserved.
-- Cutoff is not available in verified API responses; no invented cutoff and no settings writes. CI/live validation pending at implementation.
+- Cutoff is not available in verified API responses; no invented cutoff and no settings writes. CI and Docker succeeded; live validation pending.
 
 ## 0.5.0 — 2026-11-27
 - Optional Home Assistant MQTT discovery: 50 sensors, stable installation IDs,

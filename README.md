@@ -113,3 +113,5 @@ Continuous polling is disabled until explicitly enabled after provider terms rev
 See [PostgreSQL storage](docs/storage.md) for optional local history and external or bundled database configuration.
 
 Version 0.4.2 extends the diagnostics heartbeat with session observations and independent log cadence; see [gateway diagnostics](docs/gateway.md#gateway-diagnostics-v041).
+
+See [vendor HA package review](docs/vendor-ha-review.md) for the candidate local TCP protocol and additional cloud observations (not yet live validated).
