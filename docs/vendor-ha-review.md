@@ -87,4 +87,33 @@ response size cap, serialized transactions and null preservation.
    Investigate official developer API separately; do not infer permissions,
    rate limits or hardware support from a downloadable HA plugin.
 
-No live LAN test has been performed. Existing gateway deployment unchanged.
+## LAN investigation (2026-11-30)
+
+Operator confirmed IP reachability across routed IoT VLAN (ICMP replies).
+TCP 8080 refused; targeted scan of 80,443,502,1883,5000,8000,8080,8081,8899,10000
+reported all closed. Extended slow TCP scan found no open ports before operator
+decided to stop after about one hour; not a complete scan. Initial mDNS discovery
+found nothing, repeater initially disabled; post-repeater discovery unconfirmed.
+Router capture showed scan probes and replies on IoT interface, plus a separate
+bidirectional connection to a public endpoint on TCP 8091, with larger data
+packets. Packet list lacks payload and TCP flags. This does not identify the
+application protocol or prove LAN API incompatibility. Do not continue broad
+port scanning or change firmware, routing or device cloud endpoints on this
+evidence. Local TCP backend deferred until supported model/firmware or actual
+local service is confirmed. Existing gateway deployment unchanged.
+
+## Official developer access
+
+https://www.ai-ec.cloud/document/api?language=en
+https://www.ai-ec.cloud/document/appMQTT?language=en
+
+Vendor DMS documentation specifies MQTT forwarding with QoS 1, default port
+8091, platform-assigned SUB/ topics and issued mqttId/keyId/keySecret.
+The observed destination port is consistent with this but not proof that the
+logger speaks the same protocol or uses the third-party DMS service.
+Cloud API requires issued companyCode/key; both interfaces require official
+credential issuance, and DMS requires account/device binding. Mobile app
+credentials are not established as interchangeable. Request compatibility for
+deviceType 55/SP100-12000-48 and logger firmware 2.0.6.1.9, access conditions
+and rate limits via official support; no third-party live access tested.
+Proceed with existing cloud history investigation independently.

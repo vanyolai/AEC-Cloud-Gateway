@@ -172,3 +172,11 @@ availability before operator upgrade; never claim local execution if only
 remote CI ran. Use a new version for new code, not silently replacing older
 version tags. Do not start live API tests with real secrets in CI.
 On every milestone, update verified vs pending results in this document.
+
+## LAN investigation update (2026-11-30)
+
+Local reachability confirmed, targeted TCP ports closed, extended scan stopped
+without a positive result. No local service established. See vendor-ha-review.md
+for limitations and official Cloud MQTT/Cloud API credential requirements.
+Defer local backend, retain current cloud polling and resume historical backfill
+investigation. No change to production code or network policy in this commit.
