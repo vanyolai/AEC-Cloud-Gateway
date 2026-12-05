@@ -180,3 +180,10 @@ without a positive result. No local service established. See vendor-ha-review.md
 for limitations and official Cloud MQTT/Cloud API credential requirements.
 Defer local backend, retain current cloud polling and resume historical backfill
 investigation. No change to production code or network policy in this commit.
+
+## MyHome integration update (2026-12-05)
+
+Continue the MyHome work in its own development conversation using the
+[MyHome integration handover](myhome-handover.md). MQTT receiver and HTTPS
+solar sink PRs plus MyHome energy dashboard PR exist; live deployment remains
+pending. Keep AEC collection unchanged for the initial PV integration.
