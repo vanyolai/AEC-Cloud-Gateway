@@ -35,6 +35,7 @@ def test_poll_recovery():
 
 def test_report_disabled_outputs_and_halted():
     h = Health()
+    h.started = 1000.0  # exact float: started + 20 - started may round to 19.999...
     client = Mock(request_attempts=4, request_retries=1, successful_logins=1, session_renewals=0)
     client.session_health.snapshot.return_value = {}
     data = h.snapshot(client, {"summary": Schedule(60), "detail": Schedule(300)},
