@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.2 — 2026-12-20
+- Automatic, backed-off resumption after recoverable cloud failures: a
+  SessionExpiredError (session rejected right after a successful re-login) or
+  an exhausted rate-limit budget no longer halts polling until restart. The
+  first retry follows after 15 minutes, then 30, 60 minutes and so on, capped at
+  3 hours (`AEC_RECOVERY_INITIAL_SECONDS`, `AEC_RECOVERY_MAX_SECONDS`,
+  `AEC_RECOVERY_ENABLED`). Live incident 2026-12-17: a network timeout was
+  followed by a SessionExpiredError and polling stayed halted for three days.
+- A rejected login (wrong credentials, missing session cookie) still stops
+  polling until restart, also during an automatic retry, to avoid account
+  lockout.
+- New `recovery` object in diagnostics: state (running/waiting/probing/stopped),
+  reason, attempts, next attempt time and countdown, recoveries.
+  `polling_halted` remains true while waiting for the next retry.
+
 ## 0.5.1
 - Optional configured nominal battery capacity and cutoff SOC, derived energy and conditional discharge runtime, time-weighted rolling power with coverage and gap guards.
 - Seven additive summary fields and HA sensors when configured; original API values preserved.
