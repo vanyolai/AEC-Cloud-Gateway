@@ -79,6 +79,7 @@ See [CHANGELOG](CHANGELOG.md) for release history.
 - v0.4.x: PostgreSQL, operational and session diagnostics.
 - v0.5.0: optional [Home Assistant MQTT Discovery](docs/home-assistant.md).
 - v0.5.1: optional [battery energy and runtime estimates](docs/battery-estimates.md).
+- v0.5.2: automatic, backed-off retry after session expiry; rejected logins still stop polling ([gateway](docs/gateway.md)).
 - v0.6.0 (planned): historical chart validation and backfill.
 - v0.7.0 (planned): read-only REST API and optional dashboard.
 - v0.8.0 (planned): durable output spool and reliability.

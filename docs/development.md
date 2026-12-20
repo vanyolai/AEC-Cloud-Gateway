@@ -59,7 +59,8 @@ can coexist; at least one output required. AEC_POLL_ENABLED=false by default
 until operator reviews applicable terms. Summary 60s, detail 300s minimum.
 AEC_TIMEZONE controls query date, not proven chart timezone. Cloud cycle
 backoff starts at 300s, exponential to 3600s or configured interval if greater.
-Authentication/rate limit errors halt polling until restart.
+A rejected login halts polling until restart; since v0.5.2 SessionExpiredError and
+exhausted rate limits retry with backoff (900s doubling to 10800s, see recovery.py).
 Use unique MQTT prefix and client ID per instance.
 
 ## Stable interfaces

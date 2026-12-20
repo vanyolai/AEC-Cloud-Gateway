@@ -16,12 +16,13 @@ import paho.mqtt.client as mqtt
 
 from .client import AECClient
 from .discovery import discover, select_inverter
-from .errors import AECError, AuthenticationError, RateLimitError
+from .errors import AECError
 from .telemetry import normalize_summary, normalize_details
 from .storage import DatabaseConfig, PostgresStorage
 from .health import Health, safe_error
 from .ha_discovery import DiscoveryConfig, DiscoveryPublisher
 from .battery_estimate import BatteryConfig, BatteryEstimator
+from .recovery import Recovery, halts_polling
 
 LOG = logging.getLogger("aec-gateway")
 
@@ -41,6 +42,15 @@ def integer(env, key, default, minimum, maximum):
     if not minimum <= value <= maximum:
         raise ValueError(f"{key} out of range")
     return value
+
+
+def recovery_from_env(env):
+    enabled = flag(env, "AEC_RECOVERY_ENABLED", "true")
+    initial = integer(env, "AEC_RECOVERY_INITIAL_SECONDS", 900, 300, 86400)
+    maximum = integer(env, "AEC_RECOVERY_MAX_SECONDS", max(10800, initial), 300, 604800)
+    if maximum < initial:
+        raise ValueError("AEC_RECOVERY_MAX_SECONDS must not be below AEC_RECOVERY_INITIAL_SECONDS")
+    return enabled, initial, maximum
 
 
 @dataclass(frozen=True)
@@ -65,6 +75,9 @@ class Config:
     diagnostics_log_interval: int = 300
     ha_discovery: DiscoveryConfig | None = None
     battery: BatteryConfig | None = None
+    recovery_enabled: bool = True
+    recovery_initial: int = 900
+    recovery_max: int = 10800
 
     @classmethod
     def from_env(cls, env):
@@ -101,7 +114,8 @@ class Config:
                            300 if integer(env, "AEC_DIAGNOSTICS_INTERVAL", 60, 0, 86400) else 0,
                            0, 86400),
                    DiscoveryConfig.from_env(env, mqtt_enabled, prefix),
-                   BatteryConfig.from_env(env))
+                   BatteryConfig.from_env(env),
+                   *recovery_from_env(env))
 
 
 class BrokerError(Exception):
@@ -285,7 +299,21 @@ def emit_sample(outputs, device, source, values, fetched_at):
         output.attempt("emit", device, source, values, fetched_at)
 
 
-def run(config, stop):
+def suspend_polling(recovery, exc):
+    if recovery.suspend(exc, time.monotonic()):
+        LOG.error("AEC polling suspended until restart: %s", recovery.reason)
+    else:
+        LOG.warning("AEC polling paused: %s; automatic retry %d in %.0fs",
+                    recovery.reason, recovery.attempts + 1, recovery.due - time.monotonic())
+
+
+def mark_success(recovery):
+    attempts = recovery.attempts
+    if recovery.succeeded():
+        LOG.info("AEC polling recovered after %d automatic attempt(s)", attempts)
+
+
+def run(config, stop, client_factory=AECClient):
     broker = Broker(config) if config.mqtt_enabled else None
     mqtt_output = MQTTOutput(broker) if broker else None
     database = PostgresStorage(config.database) if config.database else None
@@ -295,7 +323,7 @@ def run(config, stop):
     discovery = Schedule(300)
     device = None
     summary_ok = False
-    halted = False
+    recovery = Recovery(config.recovery_enabled, config.recovery_initial, config.recovery_max)
     health = Health()
     next_report = 0.0
     next_log = 0.0
@@ -305,7 +333,7 @@ def run(config, stop):
     if broker:
         broker.start()
     try:
-        with AECClient(config.email, config.password, timeout=10, max_retries=1) as client:
+        with client_factory(config.email, config.password, timeout=10, max_retries=1) as client:
             while not stop.is_set():
                 if mqtt_output:
                     mqtt_output.attempt("sync")
@@ -316,7 +344,8 @@ def run(config, stop):
                 log_due = bool(config.diagnostics_log_interval and now >= next_log)
                 if mqtt_due or log_due:
                     payload = health.snapshot(client, schedules, discovery, device is not None,
-                                              summary_ok, halted, mqtt_output, database, now)
+                                              summary_ok, recovery.halted, mqtt_output, database, now)
+                    payload["recovery"] = recovery.snapshot(now)
                     payload["home_assistant"] = ha.health() if ha else {"enabled": False}
                     if mqtt_due:
                         mqtt_output.report(payload)
@@ -324,7 +353,13 @@ def run(config, stop):
                     if log_due:
                         LOG.info("Diagnostics: %s", json.dumps(payload, separators=(",", ":")))
                         next_log = time.monotonic() + config.diagnostics_log_interval
-                if halted:
+                if recovery.ready(time.monotonic()):
+                    recovery.resume()
+                    discovery.due = 0.0
+                    for schedule in schedules.values():
+                        schedule.due = 0.0
+                    LOG.info("AEC polling resuming after backoff (attempt %d)", recovery.attempts)
+                if recovery.halted:
                     stop.wait(1)
                     continue
                 if device is None and time.monotonic() >= discovery.due:
@@ -333,12 +368,14 @@ def run(config, stop):
                         device = select_inverter(discover(client, config.plant_id), config.inverter_sn)
                         discovery.complete(time.monotonic(), True)
                         health.record("discovery", started)
+                        mark_success(recovery)
                         LOG.info("AEC device selected")
-                    except (AuthenticationError, RateLimitError) as exc:
-                        health.record("discovery", started, exc)
-                        halted = True
-                        LOG.error("AEC polling suspended until restart: %s", safe_error(exc))
                     except AECError as exc:
+                        if halts_polling(exc):
+                            health.record("discovery", started, exc)
+                            suspend_polling(recovery, exc)
+                            stop.wait(1)
+                            continue
                         health.record("discovery", started, exc)
                         discovery.complete(time.monotonic(), False)
                         LOG.warning("Discovery failed: %s", safe_error(exc))
@@ -346,7 +383,7 @@ def run(config, stop):
                     stop.wait(1)
                     continue
                 for source, schedule in schedules.items():
-                    if stop.is_set() or halted:
+                    if stop.is_set() or recovery.halted:
                         break
                     if time.monotonic() < schedule.due or (source == "detail" and not summary_ok):
                         continue
@@ -355,6 +392,7 @@ def run(config, stop):
                         values = poll_source(client, device, source, config.tz)
                         fetched_at = datetime.now(timezone.utc)
                         schedule.complete(time.monotonic(), True)
+                        mark_success(recovery)
                         if source == "summary":
                             summary_ok = values.get("online") is True
                             if not summary_ok:
@@ -369,17 +407,16 @@ def run(config, stop):
                         if source == "summary" and estimator:
                             values.update(estimator.update(values, time.monotonic()))
                         emit_sample(outputs, device, source, values, fetched_at)
-                    except (AuthenticationError, RateLimitError) as exc:
-                        health.record(source, started, exc)
-                        halted = True
-                        summary_ok = False
-                        if estimator:
-                            estimator.reset()
-                        if mqtt_output:
-                            mqtt_output.attempt("offline", tuple(schedules))
-                        LOG.error("AEC polling suspended until restart: %s", safe_error(exc))
                     except AECError as exc:
                         health.record(source, started, exc)
+                        if halts_polling(exc):
+                            summary_ok = False
+                            if estimator:
+                                estimator.reset()
+                            if mqtt_output:
+                                mqtt_output.attempt("offline", tuple(schedules))
+                            suspend_polling(recovery, exc)
+                            continue
                         schedule.complete(time.monotonic(), False)
                         if source == "summary":
                             summary_ok = False

@@ -39,9 +39,14 @@ This timestamp is the UTC time immediately after the local fetch, not inverter s
 time. Retained state is intentionally not replaced by zero on a failure.
 The two payloads are separately sampled. Null fields remain JSON null.
 The gateway marks source availability offline on reconnect before publishing new state. A failure backs off per source; detail polling is suspended if the
-summary fails or the inverter is offline. Authentication errors and exhausted
-rate-limit errors suspend polling until a manual restart, to avoid hammering
-the undocumented API. MQTT and PostgreSQL outputs are independently optional; neither gates cloud polling. An output outage can lose samples for that output; there is no durable retry spool yet. There are no MQTT
+summary fails or the inverter is offline. A rejected login (wrong credentials or
+no session cookie) suspends polling until a manual restart, to avoid account
+lockout. Since v0.5.2 a session rejected right after a successful re-login
+(SessionExpiredError) and an exhausted rate-limit budget pause polling instead
+and retry automatically: first after AEC_RECOVERY_INITIAL_SECONDS (default 900),
+then doubling up to AEC_RECOVERY_MAX_SECONDS (default 10800). If the login itself
+is rejected during such a retry, polling stops until restart.
+AEC_RECOVERY_ENABLED=false restores the pre-0.5.2 behaviour. MQTT and PostgreSQL outputs are independently optional; neither gates cloud polling. An output outage can lose samples for that output; there is no durable retry spool yet. There are no MQTT
 subscriptions or control commands.
 
 See deploy/compose.yaml and deploy/gateway.env.example. Copy the example to a private .env beside the Compose file; Dockge can manage it directly. See [PostgreSQL storage](storage.md) for optional storage. The initial published
@@ -69,6 +74,11 @@ consecutive failures, offline polls (a subset of failed polls), last success
 and error timestamps, last error, last and mean duration in milliseconds,
 blocked and next_poll_in_seconds (null while blocked). Durations include
 the complete logical call, including retries and any necessary login.
+The recovery object (v0.5.2) has enabled, state (running, waiting, probing
+or stopped), reason (safe error class), suspended_at, attempts, next_attempt_at,
+next_attempt_in_seconds, last_attempt_at, recoveries, last_recovered_at and the
+configured initial/max delays. polling_halted is true in waiting and stopped;
+probing means polling was resumed and awaits its first successful API response.
 Discovery is blocked after device selection. Detail is blocked without a
 successful online summary. Last errors remain visible after recovery;
 consecutive_failures resets on success.
