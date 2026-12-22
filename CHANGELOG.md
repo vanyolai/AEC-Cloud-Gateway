@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3 — 2026-12-22
+- Battery charging is recognised: batWorkMode 1 gives `battery_direction`
+  "charging" and a negative `battery_power_w` (positive = discharge, negative =
+  charge). Verified live on 2026-12-22: PV 2576 W, load 387 W, reported
+  battery power 2165 W (unsigned) with mode 1. Previously the signed value was
+  null while charging, so MyHome received no battery power samples.
+- Unknown modes (e.g. 0) still give null signed power; the reported value and
+  mode remain available. The discharge runtime estimate is unchanged.
+
 ## 0.5.2 — 2026-12-20
 - Automatic, backed-off resumption after recoverable cloud failures: a
   SessionExpiredError (session rejected right after a successful re-login) or

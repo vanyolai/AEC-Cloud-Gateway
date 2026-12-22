@@ -30,7 +30,7 @@ not configuration changes.
 - `deviceDetail` can be null. `deviceDetailInfoVo` can contain placeholder
   zeros (SOC 0 while the actual SOC was 24). Do not treat these as authoritative
   without corroboration. JSON null, numeric zero and missing values differ.
-- Discharge mode -1 is corroborated; charging and grid sign conventions, historical backfill for earlier days,
+- Battery modes -1 (discharging) and 1 (charging) are corroborated; the grid sign convention, historical backfill for earlier days,
   timezone interpretation, exact chart schema and alarm-code endpoint are
   not yet verified. Do not invent normalized mappings for these.
 

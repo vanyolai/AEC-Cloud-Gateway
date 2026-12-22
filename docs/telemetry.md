@@ -19,9 +19,12 @@ deviceInfoMap and displayMap. The two endpoints are sampled separately,
 not atomically. Do not infer freshness from onlineStatus alone.
 
 Battery convention in the normalized output: positive discharge, negative
-charge. Only batWorkMode=-1 has been corroborated by devicePowerWorkModeText
-"Discharging" and battery status. Other modes yield null signed power until
-validated; the original reported numeric power and mode are retained.
+charge. batWorkMode=-1 (discharging) is corroborated by devicePowerWorkModeText
+"Discharging" and battery status; batWorkMode=1 (charging) by a live reading on
+2026-12-22 (PV 2576 W, load 387 W, reported battery 2165 W = PV - load). The
+cloud reports the power unsigned; it becomes negative while charging. Other
+modes yield null signed power until validated; the original reported numeric
+power and mode are retained.
 Grid power remains reported, not signed import/export. Energy counters
 are reported as kWh, not calculated from instantaneous power.
 

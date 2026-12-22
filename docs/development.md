@@ -38,8 +38,8 @@ Use synthetic fixtures. Source of truth for key mappings is telemetry.py.
 
 Summary SOC is popupData.batInfo.batSOC or obj.batSoc. deviceDetailInfoVo
 can return placeholder zero; do not use it. Preserve zero vs null.
-Battery mode -1/discharging confirmed; normalized positive discharge, negative
-charge convention, but charging mode is not validated. Other modes give null
+Battery mode -1/discharging and 1/charging confirmed (since v0.5.3); normalized
+positive discharge, negative charge. Other modes give null
 signed power; reported values retained. Grid power sign not validated.
 Historical chartMap: 12 channels, chartMap.key/unit, 5-minute HH:MM keys,
 nulls. Historic dates, timezone, DST, meanings and alarm endpoint unverified.

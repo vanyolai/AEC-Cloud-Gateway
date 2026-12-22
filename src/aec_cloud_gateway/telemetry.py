@@ -87,6 +87,9 @@ DETAIL = {
 }
 
 
+BATTERY_DIRECTIONS = {-1: "discharging", 1: "charging"}
+
+
 def normalize_summary(response):
     obj = object_payload(response, dict)
     popup = _map(obj.get("popupData"))
@@ -102,11 +105,14 @@ def normalize_summary(response):
         result["battery_power_reported_w"] = power
     mode = obj.get("batWorkMode")
     result["battery_work_mode"] = mode if type(mode) is int else None
-    # Only -1/discharging has been corroborated on the live device.
-    result["battery_direction"] = "discharging" if type(mode) is int and mode == -1 else None
+    # Corroborated on the live device: -1 = discharging (devicePowerWorkModeText
+    # "Discharging"), 1 = charging (2026-12-22: PV 2576 W, load 387 W, reported
+    # battery 2165 W, i.e. PV - load). The reported power is unsigned.
+    result["battery_direction"] = BATTERY_DIRECTIONS.get(mode) if type(mode) is int else None
     # Public convention: positive = discharge, negative = charge. Unknown mode
-    # cannot be converted yet; reported value remains accessible.
-    result["battery_power_w"] = abs(power) if power is not None and result["battery_direction"] == "discharging" else None
+    # cannot be converted; the reported value remains accessible.
+    sign = {"discharging": 1, "charging": -1}.get(result["battery_direction"])
+    result["battery_power_w"] = sign * abs(power) if power is not None and sign is not None else None
     online = obj.get("onlineStatus")
     result["online"] = bool(online) if type(online) is int and online in (0, 1) else None
     return result
