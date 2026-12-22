@@ -52,7 +52,7 @@ than 2.5 summary intervals resets the rolling history. Zero watts are valid
 during verified discharge but runtime remains unknown at zero current power
 or average below 1 W (unless cutoff already reached in discharge, then 0).
 At or below cutoff usable energy is zero. Unknown SOC yields unknown energy
-and runtime. No signed charging mode is inferred. Rolling history is
+and runtime. Charging (mode 1, negative power) resets the rolling history like any non-discharge sample. Rolling history is
 process-local; no PostgreSQL history preload yet, even when storage enabled.
 Cloud readings may be cached and fetch time is not a proven sample timestamp.
 Runtime assumes current average discharge continues and cutoff remains the

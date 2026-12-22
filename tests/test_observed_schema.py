@@ -61,9 +61,20 @@ def test_normalize(capture):
     assert values["online"] is True
 
 
-def test_unknown_direction(capture):
+def test_charging_mode_gives_negative_power(capture):
+    # Live 2026-12-22: batWorkMode 1 while PV 2576 W covered a 387 W load and
+    # the battery took the rest; the cloud reports the power unsigned.
     summary = capture["get_home_count_data"]
     summary["obj"]["batWorkMode"] = 1
+    result = normalize_summary(summary)
+    assert result["battery_power_reported_w"] == 20
+    assert result["battery_direction"] == "charging"
+    assert result["battery_power_w"] == -20
+
+
+def test_unknown_direction(capture):
+    summary = capture["get_home_count_data"]
+    summary["obj"]["batWorkMode"] = 0
     result = normalize_summary(summary)
     assert result["battery_power_reported_w"] == 20
     assert result["battery_power_w"] is None
