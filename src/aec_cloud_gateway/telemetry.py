@@ -112,7 +112,13 @@ def normalize_summary(response):
     # Public convention: positive = discharge, negative = charge. Unknown mode
     # cannot be converted; the reported value remains accessible.
     sign = {"discharging": 1, "charging": -1}.get(result["battery_direction"])
-    result["battery_power_w"] = sign * abs(power) if power is not None and sign is not None else None
+    if sign is not None:
+        result["battery_power_w"] = sign * abs(power) if power is not None else None
+    else:
+        # Zero needs no direction. Publishing it keeps consumers from showing
+        # the last charge or discharge value while the battery is idle.
+        idle = power == 0 or result["battery_current_reported_a"] == 0
+        result["battery_power_w"] = 0.0 if idle else None
     online = obj.get("onlineStatus")
     result["online"] = bool(online) if type(online) is int and online in (0, 1) else None
     return result
