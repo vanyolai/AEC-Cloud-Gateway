@@ -81,6 +81,26 @@ def test_unknown_direction(capture):
     assert result["battery_direction"] is None
 
 
+@pytest.mark.parametrize("mode", [0, None])
+@pytest.mark.parametrize("power, current", [("0W", "3A"), ("20W", "0A"), ("0W", "0A")])
+def test_idle_battery_without_direction_is_zero(capture, mode, power, current):
+    obj = capture["get_home_count_data"]["obj"]
+    obj["batWorkMode"] = mode
+    obj["batPower"] = power
+    obj["popupData"]["batInfo"]["batCurrent"] = current
+    result = normalize_summary(capture["get_home_count_data"])
+    assert result["battery_power_w"] == 0
+    assert result["battery_direction"] is None
+
+
+def test_known_direction_keeps_power_with_zero_current(capture):
+    # Power and current may come from different moments in the cloud.
+    obj = capture["get_home_count_data"]["obj"]
+    obj["batWorkMode"] = 1
+    obj["popupData"]["batInfo"]["batCurrent"] = "0A"
+    assert normalize_summary(capture["get_home_count_data"])["battery_power_w"] == -20
+
+
 def test_missing_and_zero():
     result = normalize_summary({"result": 0, "obj": {"solarPower": "0W", "batSoc": "0%"}})
     assert result["pv_power_w"] == 0

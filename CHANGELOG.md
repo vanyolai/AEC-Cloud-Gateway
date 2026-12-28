@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.4 — 2026-12-28
+- An idle battery is published as `battery_power_w` 0 when batWorkMode gives no
+  direction but the reported battery power or current is zero. Previously the
+  value was null, so consumers that skip null (MyHome) kept showing the last
+  charge or discharge value. `battery_direction` stays null, and a nonzero
+  value with an unknown mode still gives null signed power.
+
 ## 0.5.3 — 2026-12-22
 - Battery charging is recognised: batWorkMode 1 gives `battery_direction`
   "charging" and a negative `battery_power_w` (positive = discharge, negative =
